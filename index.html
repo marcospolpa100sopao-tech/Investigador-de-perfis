@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10182b">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Investigador de Perfis</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#151e33;--line:#2a3855;--muted:#9eabc2;--blue:#5b78ff;--text:#f5f7ff}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(155deg,#17264b,#090e1b 65%);font-family:Arial,sans-serif;color:var(--text);min-height:100vh;padding:16px}
+main{max-width:800px;margin:auto}.top{display:flex;gap:12px;align-items:center;padding:12px 2px 20px}.logo{width:50px;height:50px;border-radius:16px;background:#263c79;display:grid;place-items:center;font-size:25px}h1{font-size:22px;margin:0}.sub,.muted{color:var(--muted);font-size:12px;line-height:1.5}
+.card{background:rgba(21,30,51,.97);border:1px solid var(--line);border-radius:18px;padding:17px;margin:12px 0}h2{font-size:17px;margin:0 0 12px}
+label{display:block;color:#cbd5eb;font-size:12px;margin:12px 0 6px}input,textarea{width:100%;background:#0c1427;color:white;border:1px solid #3a4a6c;border-radius:11px;padding:12px;font-size:14px}textarea{min-height:70px}
+button{border:0;border-radius:11px;padding:12px 14px;background:var(--blue);color:white;font-weight:bold;cursor:pointer;margin:8px 5px 0 0}.secondary{background:#2a3958}.danger{background:#713747}.success{background:#176744}.row{display:flex;flex-wrap:wrap;gap:5px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}.record{padding:12px 0;border-bottom:1px solid var(--line)}.notice{padding:12px;background:#342d1d;border-left:3px solid #e0b44d;border-radius:9px;color:#f5e5b9;font-size:12px;line-height:1.5}
+</style></head>
+<body><main>
+<header class="top"><div class="logo">🔎</div><div><h1>Investigador de Perfis</h1><div class="sub">Aplicativo instalável • histórico salvo no aparelho</div></div></header>
+<section class="card"><h2>Perfil para analisar</h2>
+<label>Usuário do Instagram</label><input id="username" placeholder="@exemplo">
+<div class="row"><button onclick="openProfile()">Abrir perfil</button><button class="secondary" onclick="searchWeb()">Pesquisar na web</button></div>
+</section>
+<section class="card"><h2>Informações públicas observadas</h2>
+<div class="grid">
+<div><label>Nome exibido</label><input id="name"></div><div><label>Publicações</label><input id="posts"></div>
+<div><label>Seguidores</label><input id="followers"></div><div><label>Seguindo</label><input id="following"></div>
+<div><label>Data de entrada (se visível)</label><input id="joined"></div><div><label>País indicado (se visível)</label><input id="country"></div>
+</div>
+<label>Nomes anteriores, se disponíveis</label><textarea id="oldnames"></textarea>
+<label>Conexões ou links públicos</label><textarea id="connections"></textarea>
+<label>Observações e evidências</label><textarea id="notes"></textarea>
+<div class="row"><button class="success" onclick="save()">Salvar registro</button><button class="secondary" onclick="exportCurrent()">Exportar TXT</button><button class="secondary" onclick="clearForm()">Limpar</button></div>
+<p class="muted" id="status">Os registros são guardados no banco local do navegador (IndexedDB).</p></section>
+<section class="card"><h2>Histórico salvo</h2><div id="history" class="muted">Carregando...</div><button class="danger" onclick="eraseAll()">Apagar histórico</button></section>
+<section class="card"><h2>Privacidade e limites</h2><div class="notice">Este aplicativo não revela e-mail privado, IP, senha, localização exata ou conteúdo de conta privada. Só registre informações que estejam publicamente disponíveis ou que você tenha recebido legitimamente. Não envia links de rastreamento.</div></section>
+<p class="muted" style="text-align:center">Ferramenta independente, não afiliada ao Instagram/Meta.</p>
+</main>
+<script>
+const fields=['username','name','posts','followers','following','joined','country','oldnames','connections','notes'];
+let db;
+function openDB(){return new Promise((resolve,reject)=>{let r=indexedDB.open('InvestigadorPerfisDB',1);r.onupgradeneeded=()=>r.result.createObjectStore('profiles',{keyPath:'username'});r.onsuccess=()=>{db=r.result;resolve(db)};r.onerror=()=>reject(r.error)})}
+function getAll(){return new Promise((resolve,reject)=>{let r=db.transaction('profiles').objectStore('profiles').getAll();r.onsuccess=()=>resolve(r.result.sort((a,b)=>b.savedAt-a.savedAt));r.onerror=()=>reject(r.error)})}
+function put(o){return new Promise((resolve,reject)=>{let r=db.transaction('profiles','readwrite').objectStore('profiles').put(o);r.onsuccess=resolve;r.onerror=()=>reject(r.error)})}
+function del(k){return new Promise((resolve,reject)=>{let r=db.transaction('profiles','readwrite').objectStore('profiles').delete(k);r.onsuccess=resolve;r.onerror=()=>reject(r.error)})}
+function cleanUser(){return document.getElementById('username').value.trim().replace(/^@/,'').replace(/\s/g,'')}
+function openProfile(){let u=cleanUser();if(!u)return alert('Digite o usuário.');window.open('https://www.instagram.com/'+encodeURIComponent(u)+'/','_blank','noopener')}
+function searchWeb(){let u=cleanUser();if(!u)return alert('Digite o usuário.');window.open('https://www.google.com/search?q='+encodeURIComponent('"'+u+'" Instagram'),'_blank','noopener')}
+function values(){let o={};fields.forEach(k=>o[k]=document.getElementById(k).value.trim());o.savedAt=Date.now();return o}
+async function save(){let o=values();if(!o.username)return alert('Informe o usuário.');await put(o);document.getElementById('status').textContent='Registro salvo neste aparelho.';render()}
+function fill(o){fields.forEach(k=>document.getElementById(k).value=o[k]||'');scrollTo({top:0,behavior:'smooth'})}
+function clearForm(){fields.forEach(k=>document.getElementById(k).value='')}
+function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function render(){let a=await getAll();document.getElementById('history').innerHTML=a.length?a.map(o=>`<div class="record"><b>@${esc(o.username)}</b><div>${esc(o.name||'Nome não informado')} • ${new Date(o.savedAt).toLocaleString('pt-BR')}</div><button class="secondary" onclick="loadOne('${encodeURIComponent(o.username)}')">Abrir</button><button class="danger" onclick="removeOne('${encodeURIComponent(o.username)}')">Excluir</button></div>`).join(''):'Nenhum registro salvo.'}
+async function loadOne(k){let a=await getAll(),o=a.find(x=>x.username===decodeURIComponent(k));if(o)fill(o)}
+async function removeOne(k){await del(decodeURIComponent(k));render()}
+async function eraseAll(){if(!confirm('Apagar todos os registros deste aparelho?'))return;let a=await getAll();for(let o of a)await del(o.username);render()}
+function exportCurrent(){let o=values();if(!o.username)return alert('Informe o @ antes de exportar.');let body='RELATÓRIO DE PERFIL\\n\\n'+fields.map(k=>k+': '+(o[k]||'Não informado')).join('\\n')+'\\n\\nAnotações manuais de informações públicas; não comprova identidade.';let a=document.createElement('a'),url=URL.createObjectURL(new Blob([body],{type:'text/plain;charset=utf-8'}));a.href=url;a.download='relatorio_'+o.username+'.txt';a.click();URL.revokeObjectURL(url)}
+openDB().then(render).catch(()=>document.getElementById('history').textContent='Seu navegador não oferece suporte ao banco local. Abra no Chrome atualizado.');
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script></body></html>
